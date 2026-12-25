@@ -1,0 +1,36 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة المالك</title>
+<style>body{font-family:system-ui;max-width:520px;margin:auto;padding:14px}input,button{font:inherit;padding:10px;margin:4px 0;width:100%;box-sizing:border-box}button{background:#1463c6;color:#fff;border:0;border-radius:10px}.r{display:flex;gap:6px;align-items:center}.r span{flex:1}.r button{width:auto}</style>
+<h2>لوحة المالك</h2>
+<input id="tk" type="password" placeholder="رمز GitHub (Token)"><button onclick="load()">دخول</button>
+<div id="app" hidden>
+<input id="n" placeholder="اسم المنتج"><input id="c" placeholder="التصنيف"><input id="w" placeholder="الوزن أو الحجم (اختياري)">
+<input id="p" type="number" placeholder="السعر"><input id="o" type="number" placeholder="السعر قبل الخصم (اختياري)">
+<label>الصورة<input id="f" type="file" accept="image/*"></label>
+<button onclick="save()">حفظ المنتج</button><div id="list"></div></div>
+<p id="msg"></p>
+<script>
+const $=i=>document.getElementById(i);
+const API=`https://api.github.com/repos/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}/contents/docs/`;
+let P=[],sha,edit=null;
+$("tk").value=localStorage.tk||"";
+async function gh(path,body){
+ const r=await fetch(API+path,{method:body?"PUT":"GET",cache:"no-store",headers:{Authorization:"Bearer "+$("tk").value.trim()},body:body&&JSON.stringify(body)});
+ if(!r.ok)throw Error(r.status);return r.json()}
+const enc=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+const dec=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g,"")),c=>c.charCodeAt(0)));
+async function run(f){$("msg").textContent="لحظة...";try{await f();$("msg").textContent="تم. يظهر التغيير للزبائن بعد دقائق قليلة."}catch(e){$("msg").textContent="فشلت العملية ("+e.message+"). تأكد من الرمز والإنترنت ثم أعد المحاولة."}}
+async function read(){const j=await gh("products.json");sha=j.sha;P=JSON.parse(dec(j.content))}
+async function write(){sha=(await gh("products.json",{message:"update products",content:enc(JSON.stringify(P,null,1)),sha})).content.sha;show()}
+function load(){run(async()=>{await read();localStorage.tk=$("tk").value;$("app").hidden=false;show()})}
+function show(){$("list").innerHTML="";P.forEach(x=>{const d=document.createElement("div");d.className="r";const s=document.createElement("span");s.textContent=`${x.n} — ${x.p}${x.hidden?" (مخفي)":""}`;d.append(s);
+ [["تعديل",()=>{edit=x.id;for(const k of ["n","c","w","p","o"])$(k).value=x[k]||"";scrollTo(0,0)}],
+  [x.hidden?"إظهار":"إخفاء",()=>run(async()=>{await read();const y=P.find(z=>z.id==x.id);y.hidden=!y.hidden;await write()})],
+  ["حذف",b=>{if(b.textContent=="حذف"){b.textContent="تأكيد الحذف";return}run(async()=>{await read();P=P.filter(z=>z.id!=x.id);await write()})}]
+ ].forEach(([t,f])=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>f(b);d.append(b)});$("list").append(d)})}
+function shrink(file){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,600/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.8).split(",")[1])};i.onerror=no;i.src=URL.createObjectURL(file)})}
+function save(){if(!$("n").value||!$("p").value){$("msg").textContent="اكتب الاسم والسعر";return}
+ run(async()=>{let img;const f=$("f").files[0];if(f){img=`images/${Date.now()}.jpg`;await gh(img,{message:"add image",content:await shrink(f)})}
+ await read();let x=P.find(z=>z.id===edit);if(!x){x={id:Date.now(),img:"",e:"🛒"};P.push(x)}
+ for(const k of ["n","c","w"])x[k]=$(k).value.trim();x.p=+$("p").value;x.o=+$("o").value;if(img)x.img=img;
+ await write();edit=null;for(const k of ["n","c","w","p","o","f"])$(k).value=""})}
+</script></html>
