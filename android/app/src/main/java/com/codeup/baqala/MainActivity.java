@@ -12,6 +12,8 @@ import java.io.*;
 public class MainActivity extends Activity {
     static final String BASE = "https://muayad-babikeir.github.io/baqala/";
     private ValueCallback<Uri[]> picker;
+    private String caption = "", geoOrigin;
+    private GeolocationPermissions.Callback geo;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         WebView w = new WebView(this);
@@ -26,6 +28,11 @@ public class MainActivity extends Activity {
             }
         });
         w.setWebChromeClient(new WebChromeClient() {
+            @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+                if (checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") == 0) { cb.invoke(origin, true, false); return; }
+                geo = cb; geoOrigin = origin;
+                requestPermissions(new String[]{"android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"}, 2);
+            }
             @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (picker != null) picker.onReceiveValue(null);
                 picker = cb;
@@ -43,6 +50,11 @@ public class MainActivity extends Activity {
             picker = null;
         }
     }
+    @Override public void onRequestPermissionsResult(int req, String[] p, int[] r) {
+        if (geo != null) geo.invoke(geoOrigin, checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") == 0, false);
+        geo = null;
+    }
+    @JavascriptInterface public void setCaption(String text) { caption = text; }
     @JavascriptInterface public void copy(String text) {
         runOnUiThread(() -> ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("account", text)));
     }
@@ -53,6 +65,7 @@ public class MainActivity extends Activity {
             Uri u = FileProvider.getUriForFile(this, getPackageName() + ".files", f);
             Intent i = new Intent(Intent.ACTION_SEND).setType("image/png")
                 .putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (!caption.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, caption);
             for (String app : new String[]{"com.whatsapp", "com.whatsapp.w4b"}) {
                 try {
                     startActivity(new Intent(i).setPackage(app).putExtra("jid", phone + "@s.whatsapp.net"));
