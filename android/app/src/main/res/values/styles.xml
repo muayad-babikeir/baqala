@@ -1,0 +1,1 @@
+<resources><style name="T" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar"><item name="android:statusBarColor">#1463C6</item><item name="android:windowLightStatusBar">false</item></style></resources>

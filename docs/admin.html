@@ -1,36 +1,42 @@
-<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة المالك</title>
-<style>body{font-family:system-ui;max-width:520px;margin:auto;padding:14px}input,button{font:inherit;padding:10px;margin:4px 0;width:100%;box-sizing:border-box}button{background:#1463c6;color:#fff;border:0;border-radius:10px}.r{display:flex;gap:6px;align-items:center}.r span{flex:1}.r button{width:auto}</style>
-<h2>لوحة المالك</h2>
-<input id="tk" type="password" placeholder="رمز GitHub (Token)"><button onclick="load()">دخول</button>
-<div id="app" hidden>
-<input id="n" placeholder="اسم المنتج"><input id="c" placeholder="التصنيف"><input id="w" placeholder="الوزن أو الحجم (اختياري)">
-<input id="p" type="number" placeholder="السعر"><input id="o" type="number" placeholder="السعر قبل الخصم (اختياري)">
-<label>الصورة<input id="f" type="file" accept="image/*"></label>
-<button onclick="save()">حفظ المنتج</button><div id="list"></div></div>
-<p id="msg"></p>
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>لوحة المالك</title><link rel="stylesheet" href="ui.css?2">
+<style>.th{width:54px;height:54px;font-size:1.8rem;flex:none}.size{background:var(--c);border-radius:14px;padding:10px;margin-top:8px}.two{display:flex;gap:8px}</style>
+<header>لوحة المالك</header>
+<main><div id="login"><input id="tk" type="password" placeholder="رمز GitHub"><button class="btn" id="go">دخول</button></div>
+<div id="app" hidden><button class="btn" id="add">+ منتج جديد</button><input id="s" type="search" placeholder="ابحث في منتجاتك"><div id="list"></div></div><p id="msg"></p></main>
+<dialog id="d"><button id="x">✕ إلغاء</button>
+<input id="n" placeholder="اسم المنتج">
+<h4>القسم</h4><div class="chips" id="cats"></div><input id="c" placeholder="أو اكتب قسمًا جديدًا">
+<h4>الأحجام والأسعار</h4><div id="sizes"></div><button class="chip" id="more">+ حجم آخر</button>
+<h4>الصورة</h4><input id="f" type="file" accept="image/*">
+<p id="err"></p><button class="btn" id="save">حفظ المنتج</button></dialog>
 <script>
-const $=i=>document.getElementById(i);
+const $=i=>document.getElementById(i),U=["كجم","جم","لتر","مل","قطعة","عبوة","كرتونة","دستة"];
 const API=`https://api.github.com/repos/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}/contents/docs/`;
-let P=[],sha,edit=null;
-$("tk").value=localStorage.tk||"";
-async function gh(path,body){
- const r=await fetch(API+path,{method:body?"PUT":"GET",cache:"no-store",headers:{Authorization:"Bearer "+$("tk").value.trim()},body:body&&JSON.stringify(body)});
- if(!r.ok)throw Error(r.status);return r.json()}
-const enc=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s)));
-const dec=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\n/g,"")),c=>c.charCodeAt(0)));
-async function run(f){$("msg").textContent="لحظة...";try{await f();$("msg").textContent="تم. يظهر التغيير للزبائن بعد دقائق قليلة."}catch(e){$("msg").textContent="فشلت العملية ("+e.message+"). تأكد من الرمز والإنترنت ثم أعد المحاولة."}}
-async function read(){const j=await gh("products.json");sha=j.sha;P=JSON.parse(dec(j.content))}
-async function write(){sha=(await gh("products.json",{message:"update products",content:enc(JSON.stringify(P,null,1)),sha})).content.sha;show()}
-function load(){run(async()=>{await read();localStorage.tk=$("tk").value;$("app").hidden=false;show()})}
-function show(){$("list").innerHTML="";P.forEach(x=>{const d=document.createElement("div");d.className="r";const s=document.createElement("span");s.textContent=`${x.n} — ${x.p}${x.hidden?" (مخفي)":""}`;d.append(s);
- [["تعديل",()=>{edit=x.id;for(const k of ["n","c","w","p","o"])$(k).value=x[k]||"";scrollTo(0,0)}],
-  [x.hidden?"إظهار":"إخفاء",()=>run(async()=>{await read();const y=P.find(z=>z.id==x.id);y.hidden=!y.hidden;await write()})],
-  ["حذف",b=>{if(b.textContent=="حذف"){b.textContent="تأكيد الحذف";return}run(async()=>{await read();P=P.filter(z=>z.id!=x.id);await write()})}]
- ].forEach(([t,f])=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>f(b);d.append(b)});$("list").append(d)})}
+let P=[],sha,edit,busy;
+const clean=v=>String(v??"").replace(/[<>"&]/g,"");
+async function gh(path,body){const r=await fetch(API+path,{method:body?"PUT":"GET",cache:"no-store",headers:{Authorization:"Bearer "+$("tk").value.trim()},body:body&&JSON.stringify(body)});if(!r.ok)throw Error(r.status);return r.json()}
+async function read(){const j=await gh("products.json");sha=j.sha;P=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,"")),c=>c.charCodeAt(0))));P.forEach(x=>x.v=x.v||[{s:x.w||"",p:x.p,o:x.o||0,q:""}])}
+async function write(){const content=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(P))));sha=(await gh("products.json",{message:"update products",content,sha})).content.sha}
+async function run(f){if(busy)return;busy=1;$("msg").textContent=$("err").textContent="لحظة...";try{await f();$("msg").textContent="تم ✓ يظهر للزبائن بعد دقائق";$("err").textContent="";list()}catch(e){$("msg").textContent=$("err").textContent="فشلت العملية ("+e.message+"). تأكد من الرمز والإنترنت."}busy=0}
+const change=(id,f)=>run(async()=>{await read();f(P.find(x=>x.id==id));await write()});
+function list(){$("list").innerHTML="";P.filter(x=>x.n.includes($("s").value)).forEach(x=>{const r=document.createElement("div");r.className="row";
+ r.innerHTML=`<div class="pic th">${x.img?`<img src="${clean(x.img)}">`:clean(x.e||"🛒")}</div><div class="g"><b>${clean(x.n)}</b><div class="m">${clean(x.c)} • ${x.v.map(v=>clean(v.s)+" "+v.p+(v.q===""?"":" (متوفر "+v.q+")")).join("، ")}${x.hidden?" • مخفي":""}</div><button class="chip">تعديل</button> <button class="chip">${x.hidden?"إظهار":"إخفاء"}</button> <button class="chip">حذف</button></div>`;
+ const[a,h,del]=r.querySelectorAll("button");a.onclick=()=>form(x);h.onclick=()=>change(x.id,y=>y.hidden=!y.hidden);
+ del.onclick=()=>{if(del.textContent=="حذف")del.textContent="تأكيد الحذف";else run(async()=>{await read();P=P.filter(y=>y.id!=x.id);await write()})};
+ $("list").append(r)})}
+function size(v={}){const m=String(v.s||"").match(/^([\d.]*)\s*(.*)$/),d=document.createElement("div");d.className="size";
+ d.innerHTML=`<div class="two"><input class="a" type="number" placeholder="المقدار" value="${m[1]}"></div><div class="chips"></div><div class="two"><input class="p" type="number" placeholder="السعر" value="${v.p||""}"><input class="o" type="number" placeholder="قبل الخصم" value="${v.o||""}"></div><input class="q" type="number" placeholder="الكمية المتوفرة (فارغ = متوفر دائمًا)" value="${v.q??""}"><button class="m">حذف هذا الحجم</button>`;
+ d.u=m[2];const box=d.querySelector(".chips");[...new Set([...U,d.u].filter(Boolean))].forEach(u=>{const b=document.createElement("button");b.className="chip"+(u==d.u?" on":"");b.textContent=u;b.onclick=()=>{d.u=d.u==u?"":u;[...box.children].forEach(c=>c.classList.toggle("on",c.textContent==d.u))};box.append(b)});
+ d.querySelector("button.m").onclick=()=>{if($("sizes").children.length>1)d.remove()};$("sizes").append(d)}
+function form(x){edit=x&&x.id;$("n").value=x?x.n:"";$("c").value=x?x.c:"";$("f").value="";$("err").textContent="";$("sizes").innerHTML="";(x?x.v:[{}]).forEach(size);
+ $("cats").innerHTML="";[...new Set(P.map(p=>p.c).filter(Boolean))].forEach(c=>{const b=document.createElement("button");b.className="chip"+(c==$("c").value?" on":"");b.textContent=c;b.onclick=()=>{$("c").value=c;[...$("cats").children].forEach(e=>e.classList.toggle("on",e==b))};$("cats").append(b)});$("d").showModal()}
 function shrink(file){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,600/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=i.width*k;c.height=i.height*k;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.8).split(",")[1])};i.onerror=no;i.src=URL.createObjectURL(file)})}
-function save(){if(!$("n").value||!$("p").value){$("msg").textContent="اكتب الاسم والسعر";return}
- run(async()=>{let img;const f=$("f").files[0];if(f){img=`images/${Date.now()}.jpg`;await gh(img,{message:"add image",content:await shrink(f)})}
- await read();let x=P.find(z=>z.id===edit);if(!x){x={id:Date.now(),img:"",e:"🛒"};P.push(x)}
- for(const k of ["n","c","w"])x[k]=$(k).value.trim();x.p=+$("p").value;x.o=+$("o").value;if(img)x.img=img;
- await write();edit=null;for(const k of ["n","c","w","p","o","f"])$(k).value=""})}
+$("save").onclick=()=>{const v=[...$("sizes").children].map(d=>{const g=c=>d.querySelector("."+c).value;return{s:clean((g("a")+" "+d.u).trim()),p:+g("p"),o:+g("o"),q:g("q")===""?"":+g("q")}}),n=clean($("n").value.trim());
+ if(!n||v.some(x=>!x.p)){$("err").textContent="اكتب الاسم وسعر كل حجم";return}
+ run(async()=>{let img;const f=$("f").files[0];if(f){img=`images/${Date.now()}.jpg`;await gh(img,{message:"image",content:await shrink(f)})}
+ await read();let x=P.find(y=>y.id===edit);if(!x){x={id:Date.now(),img:"",e:"🛒"};P.unshift(x)}
+ Object.assign(x,{n,c:clean($("c").value.trim()),v});delete x.w;delete x.p;delete x.o;if(img)x.img=img;await write();$("d").close()})};
+$("go").onclick=()=>run(async()=>{await read();localStorage.tk=$("tk").value;$("login").hidden=true;$("app").hidden=false});
+$("add").onclick=()=>form();$("x").onclick=()=>$("d").close();$("s").oninput=list;
+$("tk").value=localStorage.tk||"";if(localStorage.tk)$("go").click();
 </script></html>
