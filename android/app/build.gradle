@@ -2,6 +2,11 @@ plugins { id 'com.android.application' }
 android {
   namespace 'com.codeup.baqala'
   compileSdk 34
-  defaultConfig { applicationId 'com.codeup.baqala'; minSdk 24; targetSdk 34; versionCode 1; versionName '1.0' }
+  defaultConfig { applicationId 'com.codeup.baqala'; minSdk 24; targetSdk 34; versionCode 2; versionName '2.0' }
+  flavorDimensions 'role'
+  productFlavors {
+    store { dimension 'role'; resValue 'string', 'app', 'بقالتي'; resValue 'string', 'page', 'index.html' }
+    admin { dimension 'role'; applicationIdSuffix '.admin'; resValue 'string', 'app', 'إدارة بقالتي'; resValue 'string', 'page', 'admin.html' }
+  }
 }
 dependencies { implementation 'androidx.core:core:1.13.1' }

@@ -2,13 +2,17 @@
 <style>.th{width:54px;height:54px;font-size:1.8rem;flex:none}.size{background:var(--c);border-radius:14px;padding:10px;margin-top:8px}.two{display:flex;gap:8px}</style>
 <header>لوحة المالك</header>
 <main><div id="login"><input id="tk" type="password" placeholder="رمز GitHub"><button class="btn" id="go">دخول</button></div>
-<div id="app" hidden><button class="btn" id="add">+ منتج جديد</button><input id="s" type="search" placeholder="ابحث في منتجاتك"><div id="list"></div></div><p id="msg"></p></main>
+<div id="app" hidden><button class="btn" id="add">+ منتج جديد</button><button class="btn" id="cfg">⚙️ إعدادات المتجر والحساب</button><input id="s" type="search" placeholder="ابحث في منتجاتك"><div id="list"></div></div><p id="msg"></p></main>
 <dialog id="d"><button id="x">✕ إلغاء</button>
 <input id="n" placeholder="اسم المنتج">
 <h4>القسم</h4><div class="chips" id="cats"></div><input id="c" placeholder="أو اكتب قسمًا جديدًا">
 <h4>الأحجام والأسعار</h4><div id="sizes"></div><button class="chip" id="more">+ حجم آخر</button>
 <h4>الصورة</h4><input id="f" type="file" accept="image/*">
 <p id="err"></p><button class="btn" id="save">حفظ المنتج</button></dialog>
+<dialog id="st"><button id="sx">✕ إلغاء</button>
+<input id="name" placeholder="اسم المتجر"><input id="wa" type="tel" placeholder="واتساب بمفتاح الدولة، مثل 2499..."><input id="fee" type="number" placeholder="رسوم التوصيل">
+<input id="acc" inputmode="numeric" placeholder="رقم الحساب"><input id="holder" placeholder="اسم صاحب الحساب"><h4>شعار البنك (SVG أو PNG)</h4><input id="logo" type="file" accept="image/*">
+<label><input id="open" type="checkbox" style="width:auto"> المتجر يستقبل الطلبات</label><p id="se"></p><button class="btn" id="ss">حفظ الإعدادات</button></dialog>
 <script>
 const $=i=>document.getElementById(i),U=["كجم","جم","لتر","مل","قطعة","عبوة","كرتونة","دستة"];
 const API=`https://api.github.com/repos/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}/contents/docs/`;
@@ -37,6 +41,12 @@ $("save").onclick=()=>{const v=[...$("sizes").children].map(d=>{const g=c=>d.que
  await read();let x=P.find(y=>y.id===edit);if(!x){x={id:Date.now(),img:"",e:"🛒"};P.unshift(x)}
  Object.assign(x,{n,c:clean($("c").value.trim()),v});delete x.w;delete x.p;delete x.o;if(img)x.img=img;await write();$("d").close()})};
 $("go").onclick=()=>run(async()=>{await read();localStorage.tk=$("tk").value;$("login").hidden=true;$("app").hidden=false});
-$("add").onclick=()=>form();$("x").onclick=()=>$("d").close();$("s").oninput=list;
+$("add").onclick=()=>form();$("more").onclick=()=>size();$("sx").onclick=()=>$("st").close();
+let S={},ssha;const F=["name","wa","fee","acc","holder"];
+async function readS(){try{const j=await gh("settings.json");ssha=j.sha;S=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,"")),c=>c.charCodeAt(0))))}catch(e){if(e.message!="404")throw e;ssha=undefined;S={name:"بقالتي",wa:"249961981288",open:true}}}
+$("cfg").onclick=()=>run(async()=>{await readS();F.forEach(k=>$(k).value=S[k]??"");$("open").checked=S.open!==false;$("logo").value="";$("se").textContent="";$("st").showModal()});
+$("ss").onclick=()=>{$("se").textContent="لحظة...";run(async()=>{try{F.forEach(k=>S[k]=clean($(k).value.trim()));S.wa=S.wa.replace(/\D/g,"");S.open=$("open").checked;
+ const f=$("logo").files[0];if(f){const i=new Image();i.src=URL.createObjectURL(f);await i.decode();const c=document.createElement("canvas"),w=i.width||300,h=i.height||300,k=300/Math.max(w,h);c.width=w*k;c.height=h*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);S.logo=`images/bank${Date.now()}.png`;await gh(S.logo,{message:"logo",content:c.toDataURL().split(",")[1]})}
+ await gh("settings.json",{message:"settings",content:btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(S)))),sha:ssha});$("st").close()}catch(e){$("se").textContent="فشل الحفظ ("+e.message+")";throw e}})};$("x").onclick=()=>$("d").close();$("s").oninput=list;
 $("tk").value=localStorage.tk||"";if(localStorage.tk)$("go").click();
 </script></html>

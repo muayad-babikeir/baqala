@@ -1,10 +1,11 @@
 <!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>بقالتي</title><link rel="stylesheet" href="ui.css?2">
 <style>.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.card{background:var(--c);border-radius:16px;padding:8px;display:flex;flex-direction:column;gap:5px}.card .btn{margin-top:auto;padding:9px}.card .step{margin-top:auto;justify-content:space-between}.bar{position:fixed;z-index:10;bottom:0;left:0;right:0;max-width:560px;margin:auto;padding:12px}.sale{color:var(--r);font-size:.8rem}</style>
-<header>🛍️ بقالتي<input id="s" type="search" placeholder="ابحث عن منتج"></header>
+<header>🛍️ <span id="sn">بقالتي</span><input id="s" type="search" placeholder="ابحث عن منتج"></header>
 <main><div class="chips" id="cats"></div><div class="grid" id="grid">جارٍ التحميل...</div></main>
 <div class="bar" id="bar"></div><dialog id="d"></dialog>
 <script>
-const WA="249961981288",$=i=>document.getElementById(i),d=$("d");
+let S={name:"بقالتي",wa:"249961981288",fee:0,open:true};
+const $=i=>document.getElementById(i),d=$("d");
 let P=[],cat="الكل",cart={},view="";
 try{cart=JSON.parse(localStorage.cart||"{}")}catch(e){}
 const clean=v=>String(v??"").replace(/[<>"&]/g,""),money=n=>n.toLocaleString("en")+" ج";
@@ -24,19 +25,29 @@ function draw(){
 const line=(k,title,sub)=>`<div class="row"><div class="g"><b>${title}</b><div class="m">${sub}</div></div>${V(k).max>0?step(k):"نفد"}</div>`;
 function sheet(){
  if(!view)return;
- if(view=="cart"){d.innerHTML=`<button data-close>✕ إغلاق</button><h3>سلتك</h3>`+keys().map(k=>{const{p,v}=V(k);return line(k,p.n,v.s+" — "+money(v.p*cart[k]))}).join("")+(keys().length?`<div class="row"><b class="g">الإجمالي</b><b>${money(total())}</b></div><input id="name" placeholder="اكتب اسمك" value="${clean(localStorage.name)}"><div class="m" id="err"></div><button class="btn" data-order>إكمال الطلب</button>`:"السلة فارغة")}
+ if(view=="cart"){d.innerHTML=`<button data-close>✕ إغلاق</button><h3>سلتك</h3>`+keys().map(k=>{const{p,v}=V(k);return line(k,p.n,v.s+" — "+money(v.p*cart[k]))}).join("")+(keys().length?`<div class="row"><b class="g">الإجمالي</b><b>${money(total())}</b></div>${+S.fee?`<div class="m">+ التوصيل ${money(+S.fee)}</div>`:""}<input id="name" placeholder="اسمك" value="${clean(localStorage.name)}"><input id="phone" placeholder="رقم هاتفك" value="${clean(localStorage.phone)}"><input id="addr" placeholder="عنوان التوصيل" value="${clean(localStorage.addr)}"><input id="note" placeholder="ملاحظة (اختياري)"><div class="m" id="err"></div>${S.open===false?"<p>المتجر مغلق حاليًا</p>":`<button class="btn" data-order>إكمال الطلب</button>`}`:"السلة فارغة")}
  else{const p=P.find(x=>x.id==view);d.innerHTML=`<button data-close>✕ إغلاق</button>${pic(p)}<h3>${p.n}</h3>`+p.v.map((v,j)=>line(p.id+":"+j,v.s||p.n,money(v.p))).join("")+`<button class="btn" data-close>تم</button>`}
  if(!d.open)d.showModal();
 }
-function order(name){
- const K=keys(),c=document.createElement("canvas"),W=720;c.width=W;c.height=330+K.length*90;const x=c.getContext("2d");x.direction="rtl";
- const t=(s,X,Y,z=28,col="#16202c",al="right")=>{x.font=`${z>34?"bold ":""}${z}px sans-serif`;x.fillStyle=col;x.textAlign=al;x.fillText(s,X,Y)},hr=Y=>{x.fillStyle="#d9dee5";x.fillRect(40,Y,640,2)};
- x.fillStyle="#fff";x.fillRect(0,0,W,c.height);t("بقالتي",680,70,46,"#1463c6");t("الاسم: "+name,680,125);t(new Date().toLocaleString("ar-EG-u-nu-latn"),680,165,22,"#6b7684");hr(190);
- let y=235;for(const k of K){const{p,v}=V(k);t(`${p.n} ${v.s}`,680,y,30);t(money(v.p*cart[k]),40,y,30,"#16202c","left");t(`العدد: ${cart[k]} × ${money(v.p)}`,680,y+36,22,"#6b7684");y+=90}
- hr(y-25);t("الإجمالي",680,y+35,36);t(money(total()),40,y+35,36,"#1463c6","left");
+async function order(c_){
+ const K=keys(),sum=total(),fee=+S.fee||0,bank=S.acc?200:0;
+ const c=document.createElement("canvas"),W=720;c.width=W;c.height=420+K.length*90+(fee?50:0)+(c_.note?40:0)+bank;const x=c.getContext("2d");x.direction="rtl";
+ const t=(s,X,Y,z=28,col="#16202c",al="right",max=640)=>{x.font=`${z>34?"bold ":""}${z}px sans-serif`;x.fillStyle=col;x.textAlign=al;x.fillText(s,X,Y,max)},hr=Y=>{x.fillStyle="#d9dee5";x.fillRect(40,Y,640,2)};
+ x.fillStyle="#fff";x.fillRect(0,0,W,c.height);t(S.name,680,70,46,"#1463c6");t("الاسم: "+c_.n,680,125);t("الهاتف: "+c_.ph,680,165);t("العنوان: "+c_.ad,680,205);let y=245;
+ if(c_.note){t("ملاحظة: "+c_.note,680,y,24);y+=40}
+ t(new Date().toLocaleString("ar-EG-u-nu-latn"),680,y,22,"#6b7684");hr(y+20);y+=70;
+ for(const k of K){const{p,v}=V(k);t(`${p.n} ${v.s}`,680,y,30,"#16202c","right",430);t(money(v.p*cart[k]),40,y,30,"#16202c","left");t(`العدد: ${cart[k]} × ${money(v.p)}`,680,y+36,22,"#6b7684");y+=90}
+ hr(y-25);if(fee){t("التوصيل",680,y+20);t(money(fee),40,y+20,28,"#16202c","left");y+=50}
+ t("الإجمالي",680,y+35,36);t(money(sum+fee),40,y+35,36,"#1463c6","left");y+=75;
+ if(bank){x.fillStyle="#f1f4f8";x.fillRect(40,y,640,170);t("رقم الحساب: "+S.acc,660,y+60,32,"#16202c","right",460);t("باسم: "+S.holder,660,y+120,28,"#16202c","right",460);
+  if(S.logo){const i=new Image();i.src=S.logo;try{await i.decode();const k=Math.min(130/i.width,130/i.height);x.drawImage(i,60,y+20,i.width*k,i.height*k)}catch(e){}}}
  const url=c.toDataURL("image/png");
- view="";d.innerHTML=`<button data-close>✕ إغلاق</button><img src="${url}" style="width:100%" alt="الفاتورة"><button class="btn" id="send">إرسال الفاتورة للمتجر</button><button class="btn" id="new">طلب جديد (تفريغ السلة)</button>`;
- $("send").onclick=()=>window.Android?Android.shareInvoice(url.split(",")[1],WA):window.open("https://wa.me/"+WA+"?text="+encodeURIComponent(["طلب من "+name,...K.map(k=>`${V(k).p.n} ${V(k).v.s} × ${cart[k]}`),"الإجمالي: "+money(total())].join("\n")));
+ view="";d.innerHTML=`<button data-close>✕ إغلاق</button><img src="${url}" style="width:100%" alt="الفاتورة">${S.acc?`<button class="btn" id="copy">نسخ رقم الحساب</button>`:""}<button class="btn" id="send">إرسال الفاتورة للمتجر</button><div class="m" id="help"></div><button class="btn" id="new">طلب جديد (تفريغ السلة)</button>`;
+ if(S.acc)$("copy").onclick=async()=>{try{window.Android&&Android.copy?Android.copy(S.acc):await navigator.clipboard.writeText(S.acc);$("copy").textContent="تم النسخ ✓"}catch(e){$("copy").textContent=S.acc}};
+ const blob=await new Promise(r=>c.toBlob(r));
+ $("send").onclick=async()=>{if(window.Android){Android.shareInvoice(url.split(",")[1],S.wa);return}
+  const files=[new File([blob],"invoice.png",{type:"image/png"})];
+  if(navigator.canShare?.({files}))try{await navigator.share({files})}catch(e){}else $("help").textContent="اضغط مطولًا على الفاتورة لحفظها ثم أرسلها في واتساب."};
  $("new").onclick=()=>{cart={};localStorage.cart="{}";d.close();draw()};
 }
 document.addEventListener("click",e=>{const el=e.target.closest("[data-inc],[data-dec],[data-open],[data-cat],[data-cart],[data-close],[data-order]");if(!el)return;const a=el.dataset;
@@ -46,8 +57,9 @@ document.addEventListener("click",e=>{const el=e.target.closest("[data-inc],[dat
  if(a.open)view=a.open;
  if("cart" in a)view="cart";
  if("close" in a){view="";d.close()}
- if("order" in a){const n=$("name").value.trim();if(!n){$("err").textContent="اكتب اسمك لإكمال الطلب";return}localStorage.name=n;order(n);return}
+ if("order" in a){const c={n:$("name").value.trim(),ph:$("phone").value.trim(),ad:$("addr").value.trim(),note:$("note").value.trim()};if(!c.n||!c.ph||!c.ad){$("err").textContent="اكتب الاسم والهاتف والعنوان";return}localStorage.name=c.n;localStorage.phone=c.ph;localStorage.addr=c.ad;order(c);return}
  localStorage.cart=JSON.stringify(cart);draw();sheet()});
 d.addEventListener("cancel",()=>view="");$("s").oninput=draw;
 fetch("products.json?t="+Date.now()).then(r=>r.json()).then(j=>{P=j.filter(x=>!x.hidden).map(x=>({...x,n:clean(x.n),c:clean(x.c),v:(x.v||[{s:x.w,p:x.p,o:x.o}]).map(v=>({s:clean(v.s),p:+v.p,o:+v.o||0,q:v.q??""}))}));draw()}).catch(()=>$("grid").textContent="تعذر التحميل. تأكد من الإنترنت ثم أعد فتح التطبيق.");
+fetch("settings.json?t="+Date.now()).then(r=>r.ok?r.json():{}).then(j=>{Object.assign(S,j);$("sn").textContent=S.name});
 </script></html>

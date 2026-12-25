@@ -13,4 +13,4 @@ jobs:
         with: { gradle-version: '8.7' }
       - run: gradle -p android assembleDebug
       - uses: actions/upload-artifact@v4
-        with: { name: baqala-apk, path: android/app/build/outputs/apk/debug/*.apk }
+        with: { name: baqala-apk, path: android/app/build/outputs/apk/*/debug/*.apk }

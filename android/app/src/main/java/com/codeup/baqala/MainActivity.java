@@ -10,7 +10,8 @@ import androidx.core.content.FileProvider;
 import java.io.*;
 
 public class MainActivity extends Activity {
-    static final String URL = "https://muayad-babikeir.github.io/baqala/";
+    static final String BASE = "https://muayad-babikeir.github.io/baqala/";
+    private ValueCallback<Uri[]> picker;
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         WebView w = new WebView(this);
@@ -19,13 +20,31 @@ public class MainActivity extends Activity {
         w.addJavascriptInterface(this, "Android");
         w.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                if (r.getUrl().toString().startsWith(URL)) return false;
+                if (r.getUrl().toString().startsWith(BASE)) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception e) { }
                 return true;
             }
         });
+        w.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (picker != null) picker.onReceiveValue(null);
+                picker = cb;
+                try { startActivityForResult(p.createIntent(), 1); }
+                catch (Exception e) { picker = null; return false; }
+                return true;
+            }
+        });
         setContentView(w);
-        w.loadUrl(URL);
+        w.loadUrl(BASE + getString(R.string.page));
+    }
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        if (req == 1 && picker != null) {
+            picker.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+            picker = null;
+        }
+    }
+    @JavascriptInterface public void copy(String text) {
+        runOnUiThread(() -> ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("account", text)));
     }
     @JavascriptInterface public void shareInvoice(String data, String phone) {
         try {
